@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حجز موعد</title>
+<style>
+body{font-family:Arial,sans-serif;background:#faf5f7;margin:0;padding:16px}
+.box{max-width:420px;margin:auto;background:#fff;padding:20px;border-radius:12px}
+h2{text-align:center;color:#b0446f}
+label{display:block;margin-top:12px}
+input,select,button{width:100%;padding:10px;margin-top:4px;font-size:16px;box-sizing:border-box}
+button{background:#b0446f;color:#fff;border:0;border-radius:8px;margin-top:18px}
+#msg{margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>احجزي موعدك</h2>
+<label>الاسم<input id="name"></label>
+<label>رقم الجوال<input id="phone" type="tel"></label>
+<label>الخدمة<select id="service"></select></label>
+<label>الموظفة<select id="staff"></select></label>
+<label>الموعد<input id="when" type="datetime-local"></label>
+<button onclick="book()">تأكيد الحجز</button>
+<div id="msg"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db = supabase.createClient(
+ "https://ihnuotqkuwsfzddyvlsd.supabase.co",
+ "sb_publishable_B9cyT6RwTQwT-tqSNyDtXw_CjY5z-OC"
+);
+let services = [];
+async function load(){
+  const s = await db.from("staff").select("id,name");
+  const v = await db.from("services").select("id,name,duration_minutes");
+  services = v.data || [];
+  document.getElementById("staff").innerHTML =
+    (s.data||[]).map(x=>`<option value="${x.id}">${x.name}</option>`).join("");
+  document.getElementById("service").innerHTML =
+    services.map(x=>`<option value="${x.id}">${x.name}</option>`).join("");
+}
+async function book(){
+  const m = document.getElementById("msg");
+  const name = document.getElementById("name").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const when = document.getElementById("when").value;
+  const sid = document.getElementById("service").value;
+  if(!name || !phone || !when || !sid){ m.textContent = "عبّي كل الخانات"; return; }
+  const svc = services.find(x=>x.id===sid);
+  const start = new Date(when);
+  const end = new Date(start.getTime() + svc.duration_minutes*60000);
+  const r = await db.from("appointments").insert({
+    customer_name:name, customer_phone:phone,
+    staff_id:document.getElementById("staff").value,
+    service_id:sid,
+    start_time:start.toISOString(), end_time:end.toISOString()
+  });
+  m.textContent = r.error ? "صار خطأ، جرّبي مرة ثانية" : "تم الحجز، شكراً لك";
+}
+load();
+</script>
+</body>
+</html>
